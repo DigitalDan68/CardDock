@@ -2,6 +2,32 @@
 
 A native Rust GUI for Windows 10/11 to copy an SD card to a chosen folder, verify it, and optionally quick-format the card. Copy and SHA-256 verification run on a background thread so the GUI stays responsive. No Python or .NET runtime is needed.
 
+## How it works
+
+![CardDock workflow: choose a card and content, dump to a local disk or network share, verify hashes, then optionally format.](docs/images/workflow.svg)
+
+### 1. Choose a card and dump photos
+
+Click **Refresh cards**, then select your card by its drive letter and capacity. Choose **Photos** to copy `DCIM`, including its subfolders and sidecar files. Click **Browse folder…** to select another local disk or a network destination, then click **Dump & verify Photos**.
+
+![CardDock in Photos mode, showing the card selector, DCIM source, destination browser, dump button, and separate format controls.](docs/images/photos.jpg)
+
+### 2. Switch to video when needed
+
+Choose **Video** to copy `PRIVATE\M4ROOT\CLIP`. You can choose a different destination for video. Each dump creates a separate folder; the original card structure is preserved inside its `data` folder.
+
+![CardDock in Video mode with PRIVATE\M4ROOT\CLIP as the source and the Dump and verify Video button.](docs/images/video.jpg)
+
+### 3. Back up everything before formatting
+
+Choose **Entire card** if you want all supported card content in one dump. After copying, CardDock flushes the output files and compares SHA-256 hashes of the source and backup. Successful photo and video dumps are tracked together for the same card during the current session.
+
+**Format card…** is a separate action that erases the whole volume. Before requesting Windows approval, CardDock checks that every current card file and directory is covered by verified dumps, rechecks the copies, and requires the displayed `ERASE X:` phrase. If other content remains, it blocks formatting and names an unbacked path.
+
+![CardDock in Entire card mode, with separate formatting controls and the requirement to back up all content before erasing.](docs/images/entire-card.jpg)
+
+These are screenshots of the running app before a card or destination has been selected. The dump button is disabled until both are chosen; formatting is disabled until at least one verified dump exists. No copy or format operation was performed to capture these images.
+
 ## Build and run
 
 Install Rust's stable MSVC toolchain from https://rustup.rs/ and Visual Studio's **Desktop development with C++** workload (including the x64/x86 MSVC tools and Windows SDK). Open a new terminal in this folder:

@@ -1,0 +1,22 @@
+CardDock {{VERSION}} - Windows x64
+
+Extract this ZIP into a folder and double-click:
+CardDock-v{{VERSION}}-windows-x64.exe
+
+No Rust, Cargo, Visual Studio, or separate C++ runtime installation is needed.
+Requires 64-bit Windows 10/11 and its normal Windows PowerShell storage tools.
+The app is unsigned; Windows may display a publisher or reputation warning.
+
+1. Insert an SD card, click Refresh cards, and select the correct device.
+2. Choose Photos (DCIM), Video (PRIVATE\M4ROOT\CLIP), or Entire card.
+3. Browse to a folder on another local disk or network share.
+4. Click Dump & verify and wait for verification to complete.
+5. Optionally choose Format card. It requires every card file and folder to be
+   covered by verified dumps in this session, rechecks those dumps, and asks
+   for typed confirmation and Windows administrator approval.
+
+Formatting erases the entire selected volume. Keep the card and destination
+idle during copying and verification. Try a disposable card first.
+
+Screenshots and documentation:
+https://github.com/DigitalDan68/CardDock#how-it-works

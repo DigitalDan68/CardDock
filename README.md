@@ -4,9 +4,9 @@ A native Rust GUI for Windows 10/11 to copy an SD card to a chosen folder, verif
 
 ## Download for Windows
 
-Download **[CardDock-v0.2.0-windows-x64.exe](https://github.com/DigitalDan68/CardDock/releases/download/v0.2.0/CardDock-v0.2.0-windows-x64.exe)** and double-click it. No Rust installation or Visual Studio build tools are required to run this download. It is a portable app for **64-bit Windows 10/11**, with the C runtime linked into the executable. Only formatting asks for administrator approval.
+Open the **[latest Windows release](https://github.com/DigitalDan68/CardDock/releases/latest)**, download the `CardDock-v<version>-windows-x64.exe` asset, and double-click it. No Rust installation or Visual Studio build tools are required to run this download. It is a portable app for **64-bit Windows 10/11**, with the C runtime linked into the executable. Only formatting asks for administrator approval.
 
-The [release page](https://github.com/DigitalDan68/CardDock/releases/tag/v0.2.0) also includes a ZIP with the app and instructions, plus SHA-256 checksums. The executable is unsigned, so Windows may display a publisher or reputation warning.
+Each release also includes a ZIP with the app and instructions, plus SHA-256 checksums. The executable is unsigned, so Windows may display a publisher or reputation warning.
 
 ## How it works
 
@@ -71,3 +71,16 @@ Keep applications using the card closed until completion. If you change or remov
 ## Validation status
 
 The test suite checks photo/video folder selection, missing and unsafe source paths, scoped verification, partial-dump format rejection, combined photo/video coverage, newly added unbacked files, content corruption, unexpected files, cancellation, PowerShell argument quoting, readable errors, UNC and mapped-drive routing, same-disk rejection, and loopback-share rejection. Storage commands are mocked in destination routing tests; these tests do not erase disks or require a network server. Live copying to your particular NAS and formatting require a trial with a disposable card and files whose backup you can inspect independently.
+
+## Development and automatic releases
+
+Use the **dev** branch for ongoing development. Pushing to `dev` or `main` does not publish or build a release. The [Windows release workflow](.github/workflows/windows-release.yml) runs automatically only when a GitHub release is **published**; publishing a pre-release also triggers it. Saving a draft or pushing a tag alone does not trigger it.
+
+To publish a new version:
+
+1. Finish and test changes on `dev`, then merge them into `main`.
+2. Update the package version in `Cargo.toml`, run Cargo to update `Cargo.lock`, and commit both files before making the release.
+3. On GitHub, open **Releases → Draft a new release**. Create a tag such as `v0.3.0` from the intended `main` commit. The tag must equal `v` plus the Cargo package version. Make sure that commit includes the workflow and packaging scripts.
+4. Click **Publish release**. GitHub Actions tests and builds the exact tagged source on Windows, checks that the executable does not require the external C runtime, and attaches the EXE, ZIP with instructions, and `SHA256SUMS.txt` after success. Downloads appear when the job finishes, not immediately when the release is published.
+
+For a build-only check, open **Actions → Windows release → Run workflow** and choose a branch. This manual run tests and packages that branch and saves an Actions artifact for 14 days; it does not upload to or change any GitHub release. Failed jobs never reach the release upload step. Re-running a successful release job replaces its three assets with the rebuilt versions. The workflow uses GitHub's built-in token, so no personal access token or extra repository secret is required.

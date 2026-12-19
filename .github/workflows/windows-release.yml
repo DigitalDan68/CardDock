@@ -1,0 +1,83 @@
+name: Windows release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+# Only the release attachment step uses this token. No personal token is needed.
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Test and package Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - name: Check version and release tag
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $metadataJson = cargo +stable metadata --format-version 1 --no-deps --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read Cargo package metadata.' }
+          $metadata = $metadataJson | ConvertFrom-Json
+          $package = @($metadata.packages | Where-Object { $_.name -eq 'carddock' })
+          if ($package.Count -ne 1) { throw 'Expected exactly one carddock package.' }
+          $version = $package[0].version
+          $tag = "v$version"
+          if ($env:RELEASE_TAG -and $env:RELEASE_TAG -cne $tag) {
+            throw "Release tag '$env:RELEASE_TAG' must match Cargo.toml version '$tag'. Update Cargo.toml and Cargo.lock before releasing."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "base=CardDock-$tag-windows-x64" >> $env:GITHUB_OUTPUT
+
+      - name: Run tests
+        run: cargo +stable test --locked --target x86_64-pc-windows-msvc
+
+      - name: Build portable executable
+        run: cargo +stable build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Package executable, instructions, and checksums
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
+        run: ./scripts/package-windows.ps1 -Version $env:PACKAGE_VERSION
+
+      - name: Save build artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.version.outputs.base }}
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach downloads to the published release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          ASSET_BASE: ${{ steps.version.outputs.base }}
+        run: |
+          gh release upload $env:RELEASE_TAG "dist/$env:ASSET_BASE.exe" "dist/$env:ASSET_BASE.zip" 'dist/SHA256SUMS.txt' --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Uploading release assets failed.' }

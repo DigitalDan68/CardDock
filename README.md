@@ -2,6 +2,12 @@
 
 A native Rust GUI for Windows 10/11 to copy an SD card to a chosen folder, verify it, and optionally quick-format the card. Copy and SHA-256 verification run on a background thread so the GUI stays responsive. No Python or .NET runtime is needed.
 
+## Download for Windows
+
+Download **[CardDock-v0.2.0-windows-x64.exe](https://github.com/DigitalDan68/CardDock/releases/download/v0.2.0/CardDock-v0.2.0-windows-x64.exe)** and double-click it. No Rust installation or Visual Studio build tools are required to run this download. It is a portable app for **64-bit Windows 10/11**, with the C runtime linked into the executable. Only formatting asks for administrator approval.
+
+The [release page](https://github.com/DigitalDan68/CardDock/releases/tag/v0.2.0) also includes a ZIP with the app and instructions, plus SHA-256 checksums. The executable is unsigned, so Windows may display a publisher or reputation warning.
+
 ## How it works
 
 ![CardDock workflow: choose a card and content, dump to a local disk or network share, verify hashes, then optionally format.](docs/images/workflow.svg)

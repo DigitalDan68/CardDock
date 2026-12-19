@@ -1,0 +1,41 @@
+# CardDock
+
+A native Rust GUI for Windows 10/11 to copy an SD card to a chosen folder, verify it, and optionally quick-format the card. Copy and SHA-256 verification run on a background thread so the GUI stays responsive. No Python or .NET runtime is needed.
+
+## Build and run
+
+Install Rust's stable MSVC toolchain from https://rustup.rs/ and Visual Studio's **Desktop development with C++** workload (including the x64/x86 MSVC tools and Windows SDK). Open a new terminal in this folder:
+
+```powershell
+cargo test
+cargo build --release
+.\target\release\carddock.exe
+```
+
+Alternatively double-click `build.cmd`, then run `target\release\carddock.exe`. Cargo downloads the GUI and other dependencies on the first build. The resulting executable can be moved elsewhere on your Windows computer; it includes the storage scripts. Use the normal Windows PowerShell 5.1 and Storage module supplied with Windows.
+
+## Use
+
+1. Insert your card and click **Refresh cards**. Select the correct drive by letter, label, capacity, and disk number. USB hard drives can also appear; Windows cannot reliably distinguish every card reader from another USB storage device.
+2. Select **Photos** to dump `DCIM`, **Video** to dump `PRIVATE\M4ROOT\CLIP`, or **Entire card** to copy everything except the excluded Windows system folders. Selection is by folder, not extension: every file and subfolder inside the selected source is included, preserving sidecar files. Missing or empty media folders report an error instead of claiming a successful dump.
+3. Click **Browse folder…** and choose an existing folder on another local physical disk or a network share. Both UNC paths (such as `\\nas\photos`) and mapped network drives are supported. Connect to the share in File Explorer first using your normal Windows account. Shares hosted on this same computer are refused to avoid backing up onto the card through a share. Make sure the destination has sufficient free space.
+4. Click **Dump & verify Photos**, **Dump & verify Video**, or **Dump & verify Entire card**. CardDock creates `SD-<letter>-<media-type>-<timestamp>/data/`, copies the files, flushes each output file, and reads back both source and destination to compare SHA-256 hashes. Original card paths are preserved: a photo stays under `data\DCIM\...`, and a video stays under `data\PRIVATE\M4ROOT\CLIP\...`. Do not edit or use the card while this runs. It saves `manifest.json` containing the selected source folder, hashes, and device details after successful verification. Each dump gets a new folder; existing dumps are not overwritten.
+5. You can dump Photos and Video separately, even to different destination folders. Successful dumps for the same card are tracked in this session. A new successful dump replaces the tracked dump for the same media type; an Entire card dump replaces the whole tracked set. Changing cards, refreshing cards, or closing the app clears the tracked set; the files on disk remain saved. Existing manifests are not imported on restart.
+6. Optionally choose **exFAT**, **FAT32**, or **NTFS**, click **Format card…**, and type the displayed `ERASE X:` phrase. Formatting erases the whole selected volume, including both media folders. The app requires every current card file and directory to be covered by the session's verified dumps, then rechecks all those backups and source folders before requesting Windows administrator approval for `Format-Volume`. A photo-only dump cannot authorize erasing unbacked video. If coverage is incomplete, the error names an unbacked path: dump the other media type, or choose Entire card if other folders remain. Formatting is never automatic. If you dismiss approval or any check fails, the app reports failure and retains the dumps.
+
+Keep applications using the card closed until completion. If you change or remove a card, refresh and select it again. The format action uses disk unique ID, serial when available, size, partition number, offset, drive letter, filesystem, and label to check the target again in the elevated process. It excludes Windows boot/system disks and read-only/offline disks. Physical device identity provided by a reader can be weak or reused; always inspect the selected device yourself.
+
+## Scope and limits
+
+- This is a **file dump**, not a sector image. It does not preserve partition tables, deleted files, boot sectors, file timestamps, permissions, alternate data streams, or every filesystem metadata attribute.
+- The root Windows folders `System Volume Information` and `$RECYCLE.BIN` are excluded. Other unreadable files fail the dump; links and junctions are refused. Empty directories are copied.
+- Supports mounted FAT/FAT32/exFAT/NTFS volumes on USB, SD, or MMC disks with one drive-letter partition. Unformatted cards, multiple mounted partitions, locked encrypted volumes, and readers reported as internal SATA/NVMe storage are not supported. Other unmounted partitions are left alone. This app formats the selected volume; it does not repartition the disk.
+- Quick format is not secure erasure. FAT32 is offered only for volumes up to 32 decimal GB because of Windows formatting limits. Camera compatibility varies; use the filesystem your camera requires, or format in-camera after copying.
+- Cancellation leaves a partial dump marked `INCOMPLETE.txt`; keep the original card. Cancel can take time during a blocked filesystem or device operation. Closing the app during a job is blocked until the operation stops. Formatting cannot be cancelled from the app once requested.
+- Verification adds reads: the initial dump reads the card twice and backup once, and formatting rechecks both. The safety checks intentionally cost time. A failing card, disconnect, write error, changed file, or insufficient space aborts the operation. Verification is a sequence of reads, not an atomic filesystem snapshot; keep both locations idle throughout. A hash match verifies the bytes read; it is not a guarantee against hardware failure or later changes.
+- Dump and format errors are shown in the GUI. Elevated format results are also written to `format-result.txt` in the dump folder when the elevated process reaches that stage.
+- Network destinations use your existing Windows connection and credentials. Copying, flushing, and verification run as your normal user; only formatting is elevated. If a share disconnects or rejects a write/read, the dump fails and cannot count toward formatting approval. A NAS controls its own caching and storage durability, so a successful flush and read-back cannot guarantee persistence through a server power failure. Make sure the remote share is backed by storage independent of the SD card; the app can reject local-host shares but cannot inspect a remote server's physical disks.
+
+## Validation status
+
+The test suite checks photo/video folder selection, missing and unsafe source paths, scoped verification, partial-dump format rejection, combined photo/video coverage, newly added unbacked files, content corruption, unexpected files, cancellation, PowerShell argument quoting, readable errors, UNC and mapped-drive routing, same-disk rejection, and loopback-share rejection. Storage commands are mocked in destination routing tests; these tests do not erase disks or require a network server. Live copying to your particular NAS and formatting require a trial with a disposable card and files whose backup you can inspect independently.
